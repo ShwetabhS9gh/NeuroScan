@@ -32,3 +32,4 @@ Open `templates/index.html` directly in your browser (no server needed) to see t
 ## Disclaimer
 
 NeuroScan is a college project for educational purposes only. It is not a medical device and must not be used for diagnosis or treatment decisions.
+![NeuroScan demo](docs/screenshot.png)
