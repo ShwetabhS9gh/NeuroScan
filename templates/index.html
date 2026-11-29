@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroScan: Brain MRI classifier</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314689e'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f5f8;--card:#fff;--ink:#10283e;--muted:#5b7186;--line:#d6e1e9;--blue:#14689e;--blue-soft:#e4f0f8;--teal:#0b8a92;--film:#0a1017;--c:#14689e;
+--serif:"Source Serif 4",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--sans)}
+header{background:#fff;border-top:4px solid var(--blue);border-bottom:1px solid var(--line);padding:12px clamp(14px,2.2vw,36px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cross{width:30px;height:30px;border-radius:8px;background:var(--blue);position:relative}
+.cross:before,.cross:after{content:"";position:absolute;background:#fff;border-radius:2px}
+.cross:before{left:12px;top:6px;width:6px;height:18px}.cross:after{left:6px;top:12px;width:18px;height:6px}
+header b{font:700 21px var(--serif)}header span{color:var(--muted)}
+nav{margin-left:auto;display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px}
+nav button{background:transparent;color:var(--muted);padding:7px 16px}
+nav button[aria-selected=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px #10283e1f}
+#mode{font-size:13px;padding:4px 11px;border-radius:99px;background:#fbefd3;color:#7a5400}
+#mode.live{background:#d9f1e7;color:#0d6b49}
+main{max-width:none;margin:clamp(14px,2vw,24px) 0;padding:0 clamp(14px,2.2vw,36px)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}#xai{grid-column:1/-1}
+@media(min-width:1320px){.grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}#xai{grid-column:auto}#xai .two{grid-template-columns:1fr}}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,1.8vw,24px);margin-bottom:20px}
+.card h3{font:700 18px var(--serif);margin:0 0 4px}.card .sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.viewer{background:var(--film);border-radius:10px;aspect-ratio:1;max-height:calc(100vh - 250px);min-height:360px;width:100%;position:relative;display:grid;place-items:center;overflow:hidden}
+.viewer.drag{outline:3px dashed var(--teal);outline-offset:-8px}
+.stage{height:100%;max-width:100%;position:relative}
+.stage img,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+#heat,#demoheat{transition:opacity .15s}
+.corner{position:absolute;top:10px;left:10px;font-size:12px;color:#c9d8e4;background:#0a1017cc;padding:3px 9px;border-radius:6px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop{position:absolute;inset:16px;border:2px dashed #2f4a61;border-radius:10px;display:grid;place-content:center;text-align:center;padding:20px;cursor:pointer;color:#9db2c4}
+.drop:hover{border-color:#5cc8d0}.drop h3{font:700 22px var(--serif);color:#eaf2f8;margin:0 0 6px}.drop p{margin:0;font-size:14px}
+.controls{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+button{font:500 14px var(--sans);border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--blue);color:#fff}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:3px solid #7cc4e8;outline-offset:2px}
+.mix{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.mix input{width:120px;accent-color:var(--blue)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 12px;border-radius:99px;font-size:13px}
+.chip[aria-pressed=true]{background:var(--k);border-color:var(--k);color:#fff}
+.err{color:#b3261e;font-size:14px;margin:10px 0 0}
+.verdict{border-left:5px solid var(--c);padding:2px 0 2px 14px;margin-bottom:14px}
+.verdict small{color:var(--muted)}.verdict h2{font:700 clamp(26px,3.6vw,34px)/1.1 var(--serif);margin:2px 0;color:var(--c)}
+.about{color:#33495d;margin:0 0 16px}
+.bar{display:grid;grid-template-columns:112px 1fr 52px;gap:10px;align-items:center;margin:9px 0;font-size:14px;color:var(--muted)}
+.bar.top{color:var(--ink);font-weight:600}.bar i{height:10px;border-radius:5px;background:#e6edf2;overflow:hidden}
+.bar u{display:block;height:100%;width:0;background:var(--k);transition:width .6s}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.note{margin-top:14px;padding:10px 13px;border-radius:8px;font-size:13.5px;background:#fbefd3;color:#6f4d00}.note.soft{background:var(--blue-soft);color:#2a516e}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:14px}dt{color:var(--muted)}dd{margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+.dv{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}.kpi b{display:block;font:700 28px var(--serif);color:var(--blue)}.kpi span{color:var(--muted);font-size:13px}
+.cm{display:grid;gap:4px;font-size:13px;align-items:stretch}.cm div{padding:12px 4px;text-align:center;border-radius:6px}.cm .h{color:var(--muted);padding:6px 2px;font-size:12px}
+.pipe{margin:0;padding-left:18px}.pipe li{margin:5px 0}
+.empty{color:var(--muted)}.empty code,.empty pre{background:var(--bg);border-radius:6px;padding:2px 6px}.empty pre{padding:10px;overflow:auto}
+.spin{display:none;width:14px;height:14px;border:3px solid #fff6;border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;margin-right:7px;vertical-align:-3px}
+.busy .spin{display:inline-block}@keyframes s{to{transform:rotate(360deg)}}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.tag{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px}
+.tools{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.tools input[type=range]{width:90px;accent-color:var(--blue)}.tools label{display:flex;gap:6px;align-items:center}
+.lvl{font-size:12px;padding:2px 9px;border-radius:99px;margin-left:8px;font-weight:500}
+footer{padding:16px clamp(14px,2.2vw,36px) 28px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+.pr{display:none}
+@media print{header,.controls,.tools,.chips,.noprint,#p2,footer,button{display:none!important}body{background:#fff}
+.grid{display:block}.card{box-shadow:none;break-inside:avoid}.pr{display:block}.viewer{max-height:none;width:340px;height:340px;aspect-ratio:auto;min-height:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="cross"></div><b>NeuroScan</b><span>Brain MRI tumour classifier</span><div id="mode">Checking model…</div><span class="tag">Research use only</span>
+  <nav role="tablist"><button role="tab" id="t1" aria-selected="true">Scan analysis</button><button role="tab" id="t2" aria-selected="false">Model performance</button></nav>
+</header>
+
+<main>
+<div id="p1">
+  <div class="card pr" id="prh"></div>
+  <div class="grid">
+    <section class="card" aria-label="MRI viewer">
+      <h3>MRI scan</h3><p class="sub">Dark film view with the model’s Grad-CAM heatmap on top.</p>
+      <div class="viewer" id="viewer">
+        <label class="drop" id="drop" for="file"><div><h3>Drop an MRI slice here</h3><p>or click to choose a JPG or PNG file</p></div></label>
+        <div class="stage" id="stage" hidden><img id="scan" alt="Uploaded MRI scan"><img id="heat" alt="Grad-CAM heatmap" hidden><canvas id="demoheat" hidden></canvas></div>
+        <div class="corner" id="tl" hidden></div>
+      </div>
+      <div class="controls">
+        <input id="file" type="file" accept="image/*" hidden>
+        <button class="ghost" id="choose">Choose image</button>
+        <button id="run" disabled><span class="spin"></span><span id="runlbl">Analyse scan</span></button>
+        <div class="mix" id="hl" hidden>Scan<input id="op" type="range" min="0" max="100" value="55" aria-label="Heatmap strength">Heatmap</div>
+      </div>
+      <div class="tools" id="tools" hidden>Brightness<input id="br" type="range" min="50" max="170" value="100" aria-label="Brightness"> Contrast<input id="ct" type="range" min="50" max="200" value="100" aria-label="Contrast"><label><input type="checkbox" id="inv"> Invert</label><button class="ghost" id="rst" style="padding:5px 12px">Reset</button></div>
+      <div class="chips" id="chips" hidden></div>
+      <p class="err" id="err" role="alert" hidden></p>
+    </section>
+    <section>
+      <div class="card" id="out"><h3>Result</h3><p class="empty">Add an MRI slice and select Analyse scan. You’ll get the predicted class, the probability for every class, a heatmap for each class and an occlusion test.</p></div>
+      <div class="card" id="study" hidden><h3>Study details</h3><dl id="dl"></dl></div>
+    </section>
+  <div class="card" id="xai" hidden>
+    <h3>Explainability</h3><p class="sub">Where the model looked, and how much each part of the scan mattered.</p>
+    <div class="two"><div id="camtab"></div><div id="octab"></div></div>
+  </div>
+  </div>
+</div>
+
+<div id="p2" hidden>
+  <div id="perf"></div>
+  <div class="card"><h3>Model</h3><p class="sub">Built and trained in your Colab notebook.</p>
+    <div class="two"><ul class="pipe">
+      <li>EfficientNet-B0 backbone, ImageNet weights, 224 × 224 RGB input</li>
+      <li>Global average pooling, dropout 0.3, 4-way softmax</li>
+      <li>Light augmentation while training: rotation, horizontal flip, zoom</li></ul>
+    <ul class="pipe">
+      <li>Training stages: frozen backbone, then fine-tuned with AdamW at lower learning rates</li>
+      <li>Final stage: last 60 layers fine-tuned with focal loss (γ = 2)</li>
+      <li>Data: Brain Tumor MRI Dataset, Kaggle (Masoud Nickparvar)</li></ul></div></div>
+</div>
+</main>
+<footer>NeuroScan · EfficientNet-B0 classifier trained on the Brain Tumor MRI Dataset · For research and education only. Not for clinical use.</footer>
+
+<script>
+const CLASSES=["glioma","meningioma","notumor","pituitary"];
+const LABEL={glioma:"Glioma",meningioma:"Meningioma",notumor:"No tumour",pituitary:"Pituitary tumour"};
+const COL={glioma:"#c4502c",meningioma:"#a8700f",pituitary:"#6b4fc2",notumor:"#16805f"};
+const ABOUT={glioma:"A tumour that starts in glial cells, the supporting cells of the brain and spinal cord.",
+ meningioma:"A tumour that grows from the meninges, the membranes covering the brain.",
+ pituitary:"A growth in the pituitary gland at the base of the brain.",notumor:"No tumour pattern was found in this slice."};
+const $=id=>document.getElementById(id), pc=(x,d=1)=>(x*100).toFixed(d);
+let current=null,live=null,res=null,cur=null,dlbase="";
+
+fetch("/predict",{method:"OPTIONS"}).then(r=>{live=r.status!==404&&r.status!==0;mode()}).catch(()=>{live=false;mode()});
+function mode(){const m=$("mode");m.textContent=live?"Model connected":"Demo mode: no model connected";m.className=live?"live":"";loadPerf()}
+
+function tab(n){$("p1").hidden=n!==1;$("p2").hidden=n!==2;$("t1").setAttribute("aria-selected",n===1);$("t2").setAttribute("aria-selected",n===2)}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+
+$("choose").onclick=()=>$("file").click();$("file").onchange=e=>load(e.target.files[0]);
+const v=$("viewer");
+["dragover","dragenter"].forEach(t=>v.addEventListener(t,e=>{e.preventDefault();v.classList.add("drag")}));
+["dragleave","drop"].forEach(t=>v.addEventListener(t,e=>{e.preventDefault();v.classList.remove("drag")}));
+v.addEventListener("drop",e=>load(e.dataTransfer.files[0]));
+
+function load(f){
+  if(!f)return; if(!f.type.startsWith("image/"))return showErr("That file isn’t an image. Use a JPG or PNG.");
+  showErr("");current=f;res=null;resetTools();const im=$("scan");
+  im.onload=()=>{$("stage").style.aspectRatio=im.naturalWidth+"/"+im.naturalHeight;$("tl").textContent=f.name;$("tl").hidden=false;
+    dlbase=$("dl").innerHTML=`<dt>File</dt><dd>${f.name}</dd><dt>Image size</dt><dd>${im.naturalWidth} × ${im.naturalHeight} px</dd><dt>Model input</dt><dd>224 × 224 RGB</dd>`;$("study").hidden=false;$("tools").hidden=false};
+  im.src=URL.createObjectURL(f);$("stage").hidden=false;$("drop").hidden=true;
+  ["heat","demoheat","hl","chips","xai"].forEach(i=>$(i).hidden=true);
+  $("run").disabled=false;$("runlbl").textContent="Analyse scan";
+  $("out").innerHTML='<h3>Result</h3><p class="empty">Ready. Select Analyse scan to run the model.</p>';
+}
+function showErr(m){$("err").textContent=m;$("err").hidden=!m}
+
+$("run").onclick=async()=>{
+  if(!current)return;$("run").disabled=true;$("run").classList.add("busy");$("runlbl").textContent="Analysing…";showErr("");
+  const t0=performance.now();
+  try{
+    if(live){const fd=new FormData();fd.append("image",current);
+      const r=await fetch("/predict",{method:"POST",body:fd});res=await r.json();
+      if(!r.ok)throw new Error(res.error||"The server couldn’t analyse that image.");
+    }else res=await demo(current);
+    cur=res.label;render();$("hl").hidden=false;applyOp();stamp(t0);
+  }catch(e){showErr(e.message)}
+  $("run").classList.remove("busy");$("run").disabled=false;$("runlbl").textContent="Analyse again";
+};
+function applyOp(){const o=$("op").value/100;$("heat").style.opacity=o;$("demoheat").style.opacity=o}$("op").oninput=applyOp;
+
+function render(){
+  const top=res.label,p=res.probs[top],rows=CLASSES.map(c=>[c,res.probs[c]]).sort((a,b)=>b[1]-a[1]);
+  const un=p<.7?`<div class="note">The model is not very sure here. It split its answer between ${LABEL[rows[0][0]].toLowerCase()} (${pc(rows[0][1],0)}%) and ${LABEL[rows[1][0]].toLowerCase()} (${pc(rows[1][1],0)}%). Treat this result with extra caution.</div>`:"";
+  $("out").innerHTML=`<h3>Result</h3><div class="verdict" style="--c:${COL[top]}"><small>Predicted class</small><h2>${LABEL[top]}</h2><div>${pc(p)}% confidence${lvl(p)}</div></div><p class="about">${ABOUT[top]}</p>`+
+   rows.map(([c,q])=>`<div class="bar ${c===top?"top":""}" style="--k:${COL[c]}"><span>${LABEL[c]}</span><i><u data-w="${q*100}"></u></i><span>${pc(q)}%</span></div>`).join("")+un+
+   (live?"":`<div class="note">These numbers are simulated. Start the Flask server for real predictions.</div>`)+
+   `<div class="note soft">For learning and research only. This is not a medical diagnosis; a qualified clinician must review any scan.</div><p class="noprint" style="margin:14px 0 0"><button class="ghost" onclick="window.print()">Print report</button></p>`;
+  requestAnimationFrame(()=>document.querySelectorAll(".bar u").forEach(u=>u.style.width=u.dataset.w+"%"));
+  if(live){$("chips").hidden=false;$("xai").hidden=false;chips();showCam();xai()}else{$("xai").hidden=true;$("chips").hidden=true}
+}
+function chips(){$("chips").innerHTML=CLASSES.map(c=>`<button class="chip" style="--k:${COL[c]}" aria-pressed="${c===cur}" data-c="${c}">Heatmap: ${LABEL[c]}</button>`).join("");
+  document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cur=b.dataset.c;chips();showCam();xai()})}
+function showCam(){$("heat").src=res.cams[cur];$("heat").hidden=false;$("demoheat").hidden=true}
+function where(s){const h=s.cx<.4?"left":s.cx>.6?"right":"centre",v=s.cy<.4?"upper":s.cy>.6?"lower":"middle";return v==="middle"&&h==="centre"?"centre":v+" "+h}
+
+function xai(){
+  $("camtab").innerHTML=`<h3 style="font-size:16px">Grad-CAM by class</h3><table><tr><th>Class</th><th class="n">Strongly active area</th><th>Focus</th></tr>`+
+   CLASSES.map(c=>`<tr${c===cur?' style="background:var(--blue-soft)"':""}><td>${LABEL[c]}</td><td class="n">${res.stats[c].active_pct}%</td><td>${where(res.stats[c])}</td></tr>`).join("")+
+   `</table><p class="sub" style="margin-top:10px">Strongly active means heatmap values of 0.5 or more on the 7 × 7 feature grid. Select a heatmap chip to view each class.</p>`;
+  const base=res.probs[res.label];
+  $("octab").innerHTML=`<h3 style="font-size:16px">Occlusion test</h3><table><tr><th>Region blurred</th><th>${LABEL[res.label]} probability</th><th>Change</th></tr>`+
+   Object.entries(res.occlusion).map(([r,pr])=>{const d=(pr[res.label]-base)*100,w=Math.min(60,Math.abs(d)*1.2);
+    return `<tr><td>${r}</td><td class="n">${pc(pr[res.label])}%</td><td><span class="dv" style="width:${w}px;background:${d<0?"#c4502c":"#16805f"}"></span>${d>0?"+":""}${d.toFixed(1)} pts</td></tr>`}).join("")+
+   `</table><p class="sub" style="margin-top:10px">Each region is blurred in turn. A large drop means the model relied on that region.</p>`;
+}
+
+async function loadPerf(){
+  let m=null;try{const r=await fetch("/metrics");if(r.ok)m=await r.json()}catch(e){}
+  if(!m){$("perf").innerHTML=`<div class="card"><h3>Test results</h3><div class="empty"><p>No results file found yet. To show your accuracy, per-class scores and confusion matrix here:</p><ol class="pipe"><li>In Colab, run <code>export_metrics_cell.py</code> (included in this project) after your final evaluation cell.</li><li>Put the downloaded <code>metrics.json</code> in the <code>model</code> folder and restart the server.</li></ol></div></div>`;return}
+  const k=(b,s)=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`;
+  const cl=m.classes,cm=m.confusion;
+  $("perf").innerHTML=`<div class="kpis">${k(pc(m.accuracy,2)+"%","Test accuracy")}${k(m.macro_f1.toFixed(4),"Macro F1")}${k(m.correct+" / "+m.total,"Correct predictions")}${k(m.total-m.correct,"Misclassified")}</div>
+  <div class="two"><div class="card"><h3>Classification report</h3><p class="sub">Test set, final model.</p><table><tr><th>Class</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1</th><th class="n">Images</th></tr>`+
+  cl.map(c=>{const r=m.report[c];return `<tr><td>${LABEL[c]||c}</td><td class="n">${r.precision.toFixed(4)}</td><td class="n">${r.recall.toFixed(4)}</td><td class="n">${r["f1-score"].toFixed(4)}</td><td class="n">${r.support}</td></tr>`}).join("")+
+  `</table></div><div class="card"><h3>Confusion matrix</h3><p class="sub">Rows are the actual class, columns are the predicted class.</p><div class="cm" style="grid-template-columns:90px repeat(${cl.length},1fr)"><div class="h"></div>`+
+  cl.map(c=>`<div class="h">${LABEL[c]||c}</div>`).join("")+
+  cm.map((row,i)=>{const s=row.reduce((a,b)=>a+b,0)||1;return `<div class="h" style="text-align:right;align-self:center">${LABEL[cl[i]]||cl[i]}</div>`+row.map((n,j)=>`<div style="background:rgba(20,104,158,${(n/s*.9+.04).toFixed(2)});color:${n/s>.5?"#fff":"#10283e"};${i===j?"font-weight:600":""}">${n}</div>`).join("")}).join("")+`</div></div></div>`;
+}
+
+function lvl(p){const [t,b,c]=p>=.9?["High","#d9f1e7","#0d6b49"]:p>=.7?["Moderate","#fbefd3","#6f4d00"]:["Low","#f9dcd8","#8a1f14"];return `<span class="lvl" style="background:${b};color:${c}">${t}</span>`}
+function stamp(t0){const t=new Date();$("dl").innerHTML=dlbase+`<dt>Analysed</dt><dd>${t.toLocaleString()}</dd>`+(live?`<dt>Processing time</dt><dd>${((performance.now()-t0)/1000).toFixed(1)} s</dd>`:"");
+  $("prh").innerHTML=`<h3>Brain MRI analysis report</h3><p class="sub">${current.name} · ${t.toLocaleString()} · EfficientNet-B0 · research use only</p>`}
+function filt(){$("scan").style.filter=`brightness(${$("br").value}%) contrast(${$("ct").value}%)${$("inv").checked?" invert(1)":""}`}
+["br","ct","inv"].forEach(i=>$(i).oninput=filt);
+function resetTools(){$("br").value=100;$("ct").value=100;$("inv").checked=false;filt()}$("rst").onclick=resetTools;
+async function demo(f){
+  const buf=new Uint8Array(await f.arrayBuffer());let h=2166136261;
+  for(let i=0;i<buf.length;i+=Math.max(1,buf.length>>10))h=Math.imul(h^buf[i],16777619)>>>0;
+  const rnd=()=>(h=Math.imul(h^(h>>>15),2246822507)>>>0)/4294967296;
+  const top=CLASSES[Math.floor(rnd()*4)],raw=CLASSES.map(c=>c===top?5+rnd()*3:rnd()*1.5),s=raw.reduce((a,b)=>a+b),probs={};
+  CLASSES.forEach((c,i)=>probs[c]=raw[i]/s);
+  const cv=$("demoheat");cv.width=cv.height=224;const g=cv.getContext("2d"),x=70+rnd()*84,y=70+rnd()*84,gr=g.createRadialGradient(x,y,2,x,y,60);
+  gr.addColorStop(0,"rgba(255,40,0,.95)");gr.addColorStop(.5,"rgba(255,200,0,.6)");gr.addColorStop(1,"rgba(0,80,255,0)");
+  g.clearRect(0,0,224,224);g.fillStyle=gr;g.fillRect(0,0,224,224);cv.hidden=false;$("heat").hidden=true;
+  await new Promise(r=>setTimeout(r,700));return{label:top,probs};
+}
+</script>
+</body>
+</html>
